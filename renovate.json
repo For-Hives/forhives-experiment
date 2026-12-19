@@ -1,8 +1,17 @@
 {
 	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
-	"extends": ["config:recommended"],
+	"extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+	"minimumReleaseAge": "3 days",
+	"internalChecksFilter": "strict",
+	"osvVulnerabilityAlerts": true,
+	"vulnerabilityAlerts": {
+		"description": "Un correctif de faille connue n'attend pas les 3 jours : sa PR s'ouvre tout de suite, hors limite de PR, avec l'étiquette « security ».",
+		"labels": ["security"],
+		"minimumReleaseAge": null
+	},
 	"packageRules": [
 		{
+			"description": "Les mises à jour mineures et correctives (hors versions 0.x) se fusionnent seules, une fois la version publiée depuis 3 jours et la CI verte.",
 			"matchUpdateTypes": ["minor", "patch"],
 			"matchCurrentVersion": "!/^0/",
 			"automerge": true,
@@ -13,6 +22,11 @@
 			"description": "TypeScript 7 (tsgo natif) : typescript-eslint 8 refuse TS 7.0 et Next 15/16 n'arrive plus à charger next.config.ts (« Cannot read properties of undefined (reading 'fileExists') »). Rester en 5.x tant que l'écosystème ne suit pas.",
 			"matchPackageNames": ["typescript"],
 			"allowedVersions": "<7"
+		},
+		{
+			"description": "Une version majeure n'est jamais fusionnée sans relecture humaine, quelles que soient les règles au-dessus.",
+			"matchUpdateTypes": ["major"],
+			"automerge": false
 		}
 	]
 }
