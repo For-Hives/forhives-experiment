@@ -1,0 +1,55 @@
+# Contrôle de chaque PR et de main : installation figée, typage, lint, build.
+# Aucun secret ni variable du dépôt n'est utilisé. C'est ce contrôle que Renovate
+# attend avant de fusionner seul une mise à jour mineure ou corrective.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verifications:
+    name: Typage, lint et build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # package.json n'a pas de champ packageManager : la version de pnpm est fixée ici.
+      - name: Installer pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.22.0
+
+      # package.json n'a pas de champ engines : Node 24, la ligne de @types/node.
+      - name: Installer Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Installer les dépendances (lockfile figé, sans scripts d'installation)
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Typage
+        run: pnpm tsc
+
+      - name: Lint
+        run: pnpm lint
+
+      # Le build télécharge les polices Google (next/font/google), rien d'autre.
+      - name: Build
+        run: pnpm build
+        env:
+          NEXT_TELEMETRY_DISABLED: '1'
