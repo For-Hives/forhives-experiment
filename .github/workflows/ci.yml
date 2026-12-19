@@ -1,4 +1,5 @@
-# Contrôle de chaque PR et de main : installation figée, typage, lint, build.
+# Contrôle de chaque PR et de main : installation figée, typage, lint, build, puis test de
+# fumée (le site construit est démarré et ouvert dans un navigateur).
 # Aucun secret ni variable du dépôt n'est utilisé. C'est ce contrôle que Renovate
 # attend avant de fusionner seul une mise à jour mineure ou corrective.
 name: CI
@@ -32,11 +33,12 @@ jobs:
         with:
           version: 10.34.10
 
-      # package.json n'a pas de champ engines : Node 24, la ligne de @types/node.
+      # package.json n'a pas de champ engines : Node 22, la version que le build de
+      # production choisit (Railpack). À changer en même temps que la production.
       - name: Installer Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 24
+          node-version: 22
           package-manager-cache: false
 
       - name: Installer les dépendances (lockfile figé, sans scripts d'installation)
@@ -53,3 +55,9 @@ jobs:
         run: pnpm build
         env:
           NEXT_TELEMETRY_DISABLED: '1'
+
+      # Démarre le site construit (next start, comme en production) et l'ouvre dans le
+      # Chrome du runner : pages et fichiers en 200, route de santé, animation de
+      # chargement jusqu'au bout, aucune erreur JavaScript. Voir scripts/smoke.mjs.
+      - name: Test de fumée
+        run: pnpm smoke
