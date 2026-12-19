@@ -30,7 +30,7 @@ jobs:
       - name: Installer pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 10.34.5
+          version: 10.34.10
 
       # package.json n'a pas de champ engines : Node 24, la ligne de @types/node.
       - name: Installer Node.js
