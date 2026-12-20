@@ -1,3 +1,5 @@
+import type { Metadata } from 'next'
+
 import { Geist, Geist_Mono } from 'next/font/google'
 import Script from 'next/script'
 
@@ -15,22 +17,23 @@ const geistMono = Geist_Mono({
 	subsets: ['latin'],
 })
 
-export const metadata = {
+export const metadata: Metadata = {
 	title: 'ForHives - Collaborative Project Community',
 	openGraph: {
-		url: 'https://forhives.com',
+		url: 'https://forhives.fr',
 		type: 'website',
 		title: 'ForHives - Bring Your Projects to Life',
 		images: [
 			{
 				width: 1200,
-				url: 'https://forhives.com/og-image.svg',
+				url: '/og-image.png',
 				height: 630,
 				alt: 'ForHives Logo',
 			},
 		],
 		description: 'A collaborative community to transform your ideas into concrete projects',
 	},
+	metadataBase: new URL('https://forhives.fr'),
 	keywords: ['ForHives', 'collaborative projects', 'innovation', 'community', 'project development'],
 	description:
 		"Join ForHives, the community where every hive is a project, every idea is a bee, and passion is the queen that governs them. Let's work together to bring your projects to life and change the world!",

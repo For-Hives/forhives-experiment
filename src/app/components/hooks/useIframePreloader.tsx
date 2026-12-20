@@ -13,18 +13,25 @@ export function useIframePreloader({ urls = [], delay = 1000 }: IframePreloaderO
 	const [loadedUrls, setLoadedUrls] = useState<Set<string>>(new Set())
 	const iframesRef = useRef<HTMLIFrameElement[]>([])
 
+	// Callers pass a new array on every render. Depending on the array itself restarted
+	// the effect after each state update below, so the iframes were removed and created
+	// again in an endless loop. The effect now only depends on the content of the list.
+	const urlsKey = urls.join('\n')
+
 	useEffect(() => {
+		const urlList = urlsKey === '' ? [] : urlsKey.split('\n')
+
 		const timeoutId = setTimeout(() => {
-			if (urls.length === 0) {
+			if (urlList.length === 0) {
 				setIsPreloadComplete(true)
 				return
 			}
 
-			console.info('Starting iframe preloading for URLs:', urls)
+			console.info('Starting iframe preloading for URLs:', urlList)
 			setIsPreloading(true)
 
 			// Create hidden iframes to preload
-			const preloadPromises = urls.map((url, index) => {
+			const preloadPromises = urlList.map((url, index) => {
 				return new Promise<void>(resolve => {
 					const iframe = document.createElement('iframe')
 					iframe.src = url
@@ -110,7 +117,7 @@ export function useIframePreloader({ urls = [], delay = 1000 }: IframePreloaderO
 			// Clear the refs array
 			iframesRef.current = []
 		}
-	}, [urls, delay])
+	}, [urlsKey, delay])
 
 	return {
 		totalCount: urls.length,
