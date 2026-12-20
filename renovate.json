@@ -19,13 +19,22 @@
 			"automergeStrategy": "squash"
 		},
 		{
+			"description": "Paquet en 0.x : seul un correctif (patch) se fusionne seul, aux mêmes conditions (3 jours, CI verte). Une mineure 0.x peut casser : elle attend une relecture.",
+			"matchUpdateTypes": ["patch"],
+			"matchCurrentVersion": "/^0/",
+			"automerge": true,
+			"automergeType": "pr",
+			"automergeStrategy": "squash"
+		},
+		{
 			"description": "TypeScript 7 (tsgo natif) : typescript-eslint 8 refuse TS 7.0 et Next 15/16 n'arrive plus à charger next.config.ts (« Cannot read properties of undefined (reading 'fileExists') »). Rester en 5.x tant que l'écosystème ne suit pas.",
 			"matchPackageNames": ["typescript"],
 			"allowedVersions": "<7"
 		},
 		{
-			"description": "Une version majeure n'est jamais fusionnée sans relecture humaine, quelles que soient les règles au-dessus.",
+			"description": "Une version majeure n'est jamais fusionnée sans relecture humaine, quelles que soient les règles au-dessus. Sa PR est ouverte avec l'étiquette « major » pour que la CI dise si elle casse.",
 			"matchUpdateTypes": ["major"],
+			"addLabels": ["major"],
 			"automerge": false
 		}
 	]
