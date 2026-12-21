@@ -33,12 +33,12 @@ jobs:
         with:
           version: 10.34.10
 
-      # package.json n'a pas de champ engines : Node 22, la version que le build de
-      # production choisit (Railpack). À changer en même temps que la production.
+      # Même version de Node que la production : Railpack et la CI lisent tous deux
+      # .node-version (Node 26).
       - name: Installer Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 22
+          node-version-file: .node-version
           package-manager-cache: false
 
       - name: Installer les dépendances (lockfile figé, sans scripts d'installation)
