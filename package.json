@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@rive-app/react-canvas": "4.45.0",
-    "@rive-app/react-webgl2": "4.36.0",
+    "@rive-app/react-webgl2": "4.45.0",
     "flubber": "0.4.2",
     "framer-motion": "^14.0.0",
     "motion": "14.9.0",
