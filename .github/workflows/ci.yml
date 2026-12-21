@@ -31,7 +31,7 @@ jobs:
       - name: Installer pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
-          version: 10.34.10
+          version: 12.30.1
 
       # Même version de Node que la production : Railpack et la CI lisent tous deux
       # .node-version (Node 26).
