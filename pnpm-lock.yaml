@@ -12,8 +12,8 @@ importers:
         specifier: 4.45.0
         version: 4.45.0(react@19.3.1)
       '@rive-app/react-webgl2':
-        specifier: 4.36.0
-        version: 4.36.0(react@19.3.1)
+        specifier: 4.45.0
+        version: 4.45.0(react@19.3.1)
       flubber:
         specifier: 0.4.2
         version: 0.4.2
@@ -634,13 +634,13 @@ packages:
     peerDependencies:
       react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0
 
-  '@rive-app/react-webgl2@4.36.0':
-    resolution: {integrity: sha512-EWWFztHCKZoYrdPSkVwtnO3YQ4N9Z0rdAP5C7FLg7PgTT4Kwxdj5G+7vGnRKer08P0+E6gvZJNzitnewRXookA==}
+  '@rive-app/react-webgl2@4.45.0':
+    resolution: {integrity: sha512-OVt81eiOf154+hM7ZG4US5KGevlfZ8Wl0uB56NB0gjsaEd5riWP0T+fQR/GyJL1OCwyWIsXeTVg9v96EmIb3lw==}
     peerDependencies:
       react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0
 
-  '@rive-app/webgl2@2.44.0':
-    resolution: {integrity: sha512-BIlutEsgyPRwMLEat2dDVBannAqIH75TeCCyrYA4KjUMMM+2bFJ2qfwqJACUAsUE+EYdcQaONycfTFRQ4JGLqg==}
+  '@rive-app/webgl2@2.61.0':
+    resolution: {integrity: sha512-2MTMdgCmTjAey/0/H1wVadP/+mQDBYcUkqcGPtvPPz5PL6HPrqefFAB0TlphaBdqGh8rVa4Ak+otIT/+ixAeyg==}
 
   '@rtsao/scc@1.1.0':
     resolution: {integrity: sha512-zt6OdqaDoOnJ1ZYsCYGt9YmWzDXl4vQdKTyJev62gFhRGKdx7mcT54V9KIjg+d2wi9EXsPvAPKe7i7WjfVWB8g==}
@@ -2945,12 +2945,12 @@ snapshots:
       '@rive-app/canvas': 2.61.0
       react: 19.3.1
 
-  '@rive-app/react-webgl2@4.36.0(react@19.3.1)':
+  '@rive-app/react-webgl2@4.45.0(react@19.3.1)':
     dependencies:
-      '@rive-app/webgl2': 2.44.0
+      '@rive-app/webgl2': 2.61.0
       react: 19.3.1
 
-  '@rive-app/webgl2@2.44.0': {}
+  '@rive-app/webgl2@2.61.0': {}
 
   '@rtsao/scc@1.1.0': {}
 
