@@ -28,7 +28,7 @@
   "devDependencies": {
     "@next/eslint-plugin-next": "16.5.3",
     "@tailwindcss/postcss": "4.3.5",
-    "@tanstack/eslint-plugin-query": "5.108.7",
+    "@tanstack/eslint-plugin-query": "5.108.8",
     "@types/node": "24.19.5",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
