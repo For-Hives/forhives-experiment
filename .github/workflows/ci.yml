@@ -27,11 +27,10 @@ jobs:
         with:
           persist-credentials: false
 
-      # package.json n'a pas de champ packageManager : la version de pnpm est fixée ici.
+      # Même version de pnpm que la production : Railpack et la CI lisent tous deux le champ
+      # packageManager de package.json.
       - name: Installer pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.30.1
 
       # Même version de Node que la production : Railpack et la CI lisent tous deux
       # .node-version (Node 26).
@@ -41,8 +40,9 @@ jobs:
           node-version-file: .node-version
           package-manager-cache: false
 
-      - name: Installer les dépendances (lockfile figé, sans scripts d'installation)
-        run: pnpm install --frozen-lockfile --ignore-scripts
+      # Commande exacte de Railpack au déploiement : ce qui échouerait en production échoue ici.
+      - name: Installer les dépendances (lockfile figé, comme en production)
+        run: pnpm install --frozen-lockfile --prefer-offline
 
       - name: Typage
         run: pnpm tsc
