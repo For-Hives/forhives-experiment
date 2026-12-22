@@ -4,14 +4,19 @@
 //   pnpm build && pnpm smoke
 //
 // 1. Requêtes HTTP : accueil (200, titre, fichiers /_next/static référencés), animation
-//    Rive, favicon, route de santé, page inconnue (404).
-// 2. Chrome sans fenêtre : la page se charge sans erreur JavaScript, l'animation de
-//    chargement va jusqu'au bout et laisse la place aux deux portfolios.
+//    Rive, favicon, images d'aperçu et d'icône, route de santé, page inconnue (404).
+// 2. Chrome sans fenêtre, un navigateur neuf par scénario :
+//    - bureau et téléphone : la page se charge sans erreur JavaScript, l'animation de
+//      chargement va jusqu'au bout et laisse la place aux deux portfolios, visibles pour de
+//      bon (opacité calculée), avec l'éclair dessiné entre les deux ;
+//    - séparateur : la souris passe à gauche, à droite, puis à gauche, et le trait comme le
+//      calque de l'éclair suivent.
 //
 // Aucune dépendance : fetch et WebSocket de Node (22 ou plus) et le Chrome déjà installé
 // (variable CHROME_BIN, sinon google-chrome ou chromium dans le PATH).
 // Dans Chrome, seuls le site local et les deux CDN du moteur Rive (unpkg, jsDelivr) sont
-// joignables : les portfolios et les statistiques ne reçoivent aucune visite du test.
+// joignables : les portfolios et les statistiques ne reçoivent aucune visite du test. Le
+// scénario du séparateur remplace les deux portfolios par une page vide.
 
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
@@ -22,6 +27,7 @@ import { tmpdir } from 'node:os'
 const EXPECTED_TITLE = '<title>ForHives - Collaborative Project Community</title>'
 const EXPECTED_IFRAMES = ['https://andy-cinquin.com', 'https://brev.al']
 const ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'unpkg.com', 'cdn.jsdelivr.net']
+const STUB_PAGE = '<!doctype html><title>Portfolio factice</title><p>Portfolio factice</p>'
 const VERBOSE = process.env.SMOKE_VERBOSE === '1'
 
 const failures = []
@@ -130,6 +136,15 @@ async function httpChecks(base) {
 	const favicon = await get(base, '/favicon.ico')
 	check(favicon.status === 200 && favicon.body.length > 0, 'GET /favicon.ico répond 200', String(favicon.status))
 
+	for (const image of ['/og-image.png', '/apple-touch-icon.png']) {
+		const response = await get(base, image)
+		check(
+			response.status === 200 && response.type.startsWith('image/') && response.body.length > 0,
+			`GET ${image} renvoie une image`,
+			`${response.status} ${response.type}, ${response.body.length} octets`
+		)
+	}
+
 	const health = await get(base, '/api/health')
 	check(
 		health.status === 200 && health.body.toString('utf8') === '{"status":"ok"}',
@@ -145,7 +160,8 @@ async function httpChecks(base) {
 // Navigateur (protocole DevTools, sans bibliothèque)
 // ---------------------------------------------------------------------------
 
-function startChrome(chromePath) {
+// Renvoie l'adresse DevTools et une fonction d'arrêt (appelable plusieurs fois).
+function startChrome(chromePath, extraArguments = []) {
 	const profile = mkdtempSync(join(tmpdir(), 'smoke-chrome-'))
 	const rules = ['MAP * ~NOTFOUND', ...ALLOWED_HOSTS.map(host => `EXCLUDE ${host}`)].join(', ')
 	const child = spawn(
@@ -162,14 +178,16 @@ function startChrome(chromePath) {
 			'--remote-debugging-port=0',
 			`--user-data-dir=${profile}`,
 			`--host-resolver-rules=${rules}`,
+			...extraArguments,
 			'about:blank',
 		],
 		{ stdio: ['ignore', 'ignore', 'pipe'] }
 	)
-	cleanups.push(() => {
+	const stop = () => {
 		child.kill('SIGKILL')
 		rmSync(profile, { recursive: true, maxRetries: 5, force: true })
-	})
+	}
+	cleanups.push(stop)
 
 	return new Promise((resolve, reject) => {
 		let stderr = ''
@@ -180,7 +198,7 @@ function startChrome(chromePath) {
 			const match = /DevTools listening on (ws:\/\/\S+)/.exec(stderr)
 			if (match) {
 				clearTimeout(timer)
-				resolve(match[1])
+				resolve({ wsUrl: match[1], stop })
 			}
 		})
 	})
@@ -202,6 +220,12 @@ function connect(wsUrl) {
 		pending.delete(message.id)
 		if (message.error) waiter.reject(new Error(`${waiter.method} : ${message.error.message}`))
 		else waiter.resolve(message.result)
+	})
+
+	// Chrome fermé ou planté : les commandes en attente échouent au lieu de ne jamais finir.
+	socket.addEventListener('close', () => {
+		for (const waiter of pending.values()) waiter.reject(new Error(`${waiter.method} : connexion DevTools fermée`))
+		pending.clear()
 	})
 
 	const client = {
@@ -233,12 +257,65 @@ function describeArgument(argument) {
 	return argument.description ?? argument.type
 }
 
-async function browserChecks(base, chromePath) {
-	const cdp = await connect(await startChrome(chromePath))
-	cleanups.push(() => cdp.close())
+// État de la page vu par un visiteur.
+// - iframes : adresses des cadres présents dans <main> ;
+// - reachable : au quart gauche et au quart droit de l'écran, le pointeur touche le contenu
+//   (l'animation de chargement recouvre tout tant qu'elle n'a pas fini) ;
+// - loader : un canevas hors de <main>, celui de l'animation de chargement, est encore là ;
+// - opacity : opacité calculée du cadre le moins visible, ancêtres compris ;
+// - bolt : le canevas de l'éclair, dessiné à sa taille d'affichage (300x150 s'il ne l'est pas) ;
+// - line et layer : haut du trait et position du calque de l'éclair, en % de la largeur.
+const PROBE = `(() => {
+	const main = document.querySelector('main')
+	const frames = main === null ? [] : [...main.querySelectorAll('iframe')]
+	const reachable = [0.25, 0.75].every(x => {
+		const element = document.elementFromPoint(window.innerWidth * x, window.innerHeight / 2)
+		return main !== null && element !== null && main.contains(element)
+	})
+	const opacities = frames.map(frame => {
+		let opacity = 1
+		for (let node = frame; node !== null; node = node.parentElement) opacity *= Number(getComputedStyle(node).opacity)
+		return opacity
+	})
+	const canvas = main?.querySelector('canvas') ?? null
+	const svg = main?.querySelector('svg') ?? null
+	const points = svg?.querySelector('polyline')?.getAttribute('points') ?? ''
+	const layer = svg?.nextElementSibling ?? null
+	const layerX = layer === null ? null : new DOMMatrixReadOnly(getComputedStyle(layer).transform).m41
+	return JSON.stringify({
+		reachable,
+		opacity: opacities.length === 0 ? 0 : Math.min(...opacities),
+		loader: [...document.querySelectorAll('canvas')].some(node => main === null || !main.contains(node)),
+		line: points === '' ? null : Number.parseFloat(points),
+		layer: layerX === null ? null : (layerX / window.innerWidth) * 100,
+		iframes: frames.map(frame => frame.getAttribute('src')),
+		bolt: {
+			width: canvas?.width ?? 0,
+			height: canvas?.height ?? 0,
+			drawn: canvas !== null && canvas.clientWidth > 0 && canvas.clientHeight > 0 &&
+				canvas.width === canvas.clientWidth && canvas.height === canvas.clientHeight,
+		},
+	})
+})()`
+
+// Ouvre la page dans un Chrome neuf, avec sa propre liste d'erreurs, puis lance `steps`.
+async function scenario(name, { width, stubPortfolios = false, mobile = false, height, chromePath, base }, steps) {
+	console.info(`\n${name} (${width}x${height})`)
+	// La page parente ne reçoit les mouvements de souris simulés au-dessus des cadres que si
+	// Chrome les garde dans le même processus qu'elle.
+	const chromeArguments = stubPortfolios
+		? ['--disable-site-isolation-trials', '--disable-features=IsolateOrigins,site-per-process']
+		: []
+	const chrome = await startChrome(chromePath, chromeArguments)
+	const cdp = await connect(chrome.wsUrl)
+
+	const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' })
+	const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true })
+	const send = (method, params) => cdp.send(method, params, sessionId)
 
 	const pageErrors = []
-	cdp.on(({ params, method }) => {
+	cdp.on(({ sessionId: origin, params, method }) => {
+		if (origin !== sessionId) return
 		if (method === 'Runtime.exceptionThrown') {
 			const details = params.exceptionDetails
 			pageErrors.push(`exception : ${details.exception?.description ?? details.text}`)
@@ -254,53 +331,104 @@ async function browserChecks(base, chromePath) {
 			if (VERBOSE) console.info(`      journal ${params.entry.source} ${params.entry.text} ${url}`)
 			if (url.startsWith(base)) pageErrors.push(`${params.entry.source} : ${params.entry.text} ${url}`)
 		}
+		if (method === 'Fetch.requestPaused') {
+			send('Fetch.fulfillRequest', {
+				responseHeaders: [{ value: 'text/html; charset=utf-8', name: 'Content-Type' }],
+				responseCode: 200,
+				requestId: params.requestId,
+				body: Buffer.from(STUB_PAGE).toString('base64'),
+			}).catch(error => {
+				// Une requête annulée entre-temps (cadre retiré) n'attend plus de réponse.
+				if (VERBOSE) console.info(`      ${error.message}`)
+			})
+		}
 	})
 
-	const { targetId } = await cdp.send('Target.createTarget', { url: 'about:blank' })
-	const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true })
-	await cdp.send('Runtime.enable', {}, sessionId)
-	await cdp.send('Log.enable', {}, sessionId)
-	await cdp.send('Page.enable', {}, sessionId)
-	await cdp.send('Page.navigate', { url: `${base}/` }, sessionId)
+	await send('Runtime.enable')
+	await send('Log.enable')
+	await send('Page.enable')
+	await send('Emulation.setDeviceMetricsOverride', { width, mobile, height, deviceScaleFactor: mobile ? 3 : 1 })
+	if (mobile) await send('Emulation.setTouchEmulationEnabled', { maxTouchPoints: 5, enabled: true })
+	if (stubPortfolios)
+		await send('Fetch.enable', { patterns: EXPECTED_IFRAMES.map(origin => ({ urlPattern: `${origin}/*` })) })
+	await send('Page.navigate', { url: `${base}/` })
 
-	// État de la page vu par un visiteur : les cadres présents dans <main>, et ce qui se
-	// trouve réellement sous le pointeur au quart gauche et au quart droit de l'écran
-	// (l'animation de chargement recouvre tout tant qu'elle n'a pas fini).
-	const probe = `(() => {
-		const main = document.querySelector('main')
-		const reachable = [0.25, 0.75].every(x => {
-			const element = document.elementFromPoint(window.innerWidth * x, window.innerHeight / 2)
-			return main !== null && element !== null && main.contains(element)
-		})
-		return JSON.stringify({
-			reachable,
-			iframes: main === null ? [] : [...main.querySelectorAll('iframe')].map(iframe => iframe.getAttribute('src')),
-		})
-	})()`
-
+	// Interroge la page jusqu'à ce que `predicate` soit vrai, plutôt que d'attendre un temps fixe.
 	async function waitFor(predicate, timeoutMs) {
 		const deadline = Date.now() + timeoutMs
-		let state = { reachable: false, iframes: [] }
-		while (Date.now() < deadline) {
-			const { result } = await cdp.send('Runtime.evaluate', { returnByValue: true, expression: probe }, sessionId)
-			state = JSON.parse(result.value)
+		for (;;) {
+			const { result } = await send('Runtime.evaluate', { returnByValue: true, expression: PROBE })
+			const state = JSON.parse(result.value)
 			if (predicate(state)) return { state, ok: true }
-			await sleep(500)
+			if (Date.now() >= deadline) return { state, ok: false }
+			await sleep(250)
 		}
-		return { state, ok: false }
 	}
 
+	await steps({ width, waitFor, verify: (ok, label, detail) => check(ok, `${name} : ${label}`, detail), send, height })
+	check(pageErrors.length === 0, `${name} : aucune erreur JavaScript ni console.error`, pageErrors.join(' | '))
+
+	cdp.close()
+	chrome.stop()
+}
+
+// Chargement complet : les portfolios sont insérés, puis l'animation de chargement disparaît.
+async function loadingChecks({ waitFor, verify }) {
 	const displayed = await waitFor(state => EXPECTED_IFRAMES.every(src => state.iframes.includes(src)), 45_000)
-	check(
+	verify(
 		displayed.ok,
-		"navigateur : l'animation Rive démarre et les deux portfolios sont insérés dans la page",
+		"l'animation Rive démarre et les deux portfolios sont insérés dans la page",
 		`cadres trouvés : ${JSON.stringify(displayed.state.iframes)}`
 	)
+	if (!displayed.ok) return false
 
-	const revealed = displayed.ok ? await waitFor(state => state.reachable, 45_000) : { ok: false }
-	check(revealed.ok, "navigateur : l'animation de chargement se termine et laisse la place au contenu")
+	const revealed = await waitFor(state => state.reachable && !state.loader, 45_000)
+	verify(revealed.ok, "l'animation de chargement se termine, est retirée et laisse la place au contenu")
+	return revealed.ok
+}
 
-	check(pageErrors.length === 0, 'navigateur : aucune erreur JavaScript ni console.error', pageErrors.join(' | '))
+async function displayChecks(page) {
+	if (!(await loadingChecks(page))) return
+
+	const visible = await page.waitFor(state => state.opacity === 1, 10_000)
+	page.verify(visible.ok, 'les deux portfolios sont opaques', `opacité ${visible.state.opacity}`)
+
+	const drawn = await page.waitFor(state => state.bolt.drawn, 10_000)
+	page.verify(drawn.ok, "l'éclair est dessiné", `canevas de ${drawn.state.bolt.width}x${drawn.state.bolt.height}`)
+}
+
+// Le trait suit la souris par requestAnimationFrame, le calque de l'éclair par motion.
+// L'onde du trait ajoute environ 2 points, d'où la tolérance ; le calque s'arrête pile.
+async function dividerChecks(page) {
+	if (!(await loadingChecks(page))) return
+
+	for (const { mouse, line, layer } of [
+		{ mouse: 25, line: 100, layer: 110 },
+		{ mouse: 95, line: 20, layer: 20 },
+		{ mouse: 5, line: 100, layer: 110 },
+	]) {
+		await page.send('Input.dispatchMouseEvent', {
+			y: page.height / 2,
+			x: Math.round((page.width * mouse) / 100),
+			type: 'mouseMoved',
+		})
+		const near = (value, expected, tolerance) => value !== null && Math.abs(value - expected) <= tolerance
+		const moved = await page.waitFor(state => near(state.line, line, 4), 10_000)
+		page.verify(moved.ok, `souris à ${mouse} %, le trait va vers ${line} %`, `${moved.state.line} %`)
+		const followed = await page.waitFor(state => near(state.layer, layer, 1), 10_000)
+		page.verify(
+			followed.ok,
+			`souris à ${mouse} %, le calque de l'éclair va vers ${layer} %`,
+			`${followed.state.layer} %`
+		)
+	}
+}
+
+async function browserChecks(base, chromePath) {
+	const desktop = { width: 1366, height: 900, chromePath, base }
+	await scenario('bureau', desktop, displayChecks)
+	await scenario('téléphone', { ...desktop, width: 390, mobile: true, height: 844 }, displayChecks)
+	await scenario('séparateur', { ...desktop, stubPortfolios: true }, dividerChecks)
 }
 
 // ---------------------------------------------------------------------------
