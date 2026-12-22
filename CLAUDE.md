@@ -28,7 +28,7 @@ This is a Next.js 16 application using the App Router architecture:
 
 ### Key Dependencies
 - **Animation**: Framer Motion (`motion` package)
-- **Styling**: Tailwind CSS with merge utilities and animation plugin
+- **Styling**: Tailwind CSS with animation plugin
 - **Development**: Comprehensive ESLint setup with multiple plugins for Next.js, React Hooks, a11y, and Prettier integration
 
 ### Project Structure
