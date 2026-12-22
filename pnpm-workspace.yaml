@@ -1,0 +1,6 @@
+# pnpm refuse l'installation (code 1) tant qu'un paquet réclame un script d'installation non
+# déclaré ici. unrs-resolver, lié à l'outillage de lint, n'en a pas besoin : son binaire
+# arrive déjà compilé. CI et production lisent ce fichier : un nouveau paquet dans ce cas
+# fait échouer la CI, pas le déploiement.
+allowBuilds:
+  unrs-resolver: false

@@ -2,6 +2,7 @@
   "name": "forhives-experiment",
   "version": "1.0.0",
   "private": true,
+  "packageManager": "pnpm@12.30.1",
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build --turbopack",
@@ -16,14 +17,10 @@
   },
   "dependencies": {
     "@rive-app/react-canvas": "4.45.0",
-    "@rive-app/react-webgl2": "4.45.0",
-    "flubber": "0.4.2",
-    "framer-motion": "^15.0.0",
     "motion": "15.0.3",
     "next": "16.5.3",
     "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "tailwind-merge": "3.7.3"
+    "react-dom": "19.3.1"
   },
   "devDependencies": {
     "@next/eslint-plugin-next": "16.5.3",
@@ -45,7 +42,6 @@
     "eslint-plugin-promise": "7.3.0",
     "eslint-plugin-react-hooks": "7.1.1",
     "espree": "11.2.0",
-    "jsdom": "31.3.0",
     "prettier": "3.10.3",
     "prettier-plugin-tailwindcss": "0.8.1",
     "tailwindcss": "4.3.5",
