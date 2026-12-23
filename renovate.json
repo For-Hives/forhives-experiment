@@ -1,26 +1,31 @@
 {
 	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
 	"extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
-	"minimumReleaseAge": "3 days",
+	"minimumReleaseAge": "1 day",
 	"minimumReleaseAgePackageManagerSync": true,
 	"internalChecksFilter": "strict",
 	"rebaseWhen": "behind-base-branch",
 	"lockFileMaintenance": {
-		"description": "Chaque lundi avant 4 h, les dépendances indirectes passent à leur dernière version permise (publiée depuis 3 jours). La PR se fusionne seule si la CI est verte.",
+		"description": "Chaque lundi avant 4 h, les dépendances indirectes passent à leur dernière version permise (publiée depuis 1 jour). La PR se fusionne seule si la CI est verte.",
 		"enabled": true,
+		"minimumReleaseAge": "1 day",
+		"minimumReleaseAgeBehaviour": "timestamp-optional",
 		"automerge": true,
 		"automergeType": "pr",
 		"automergeStrategy": "squash"
 	},
 	"osvVulnerabilityAlerts": true,
 	"vulnerabilityAlerts": {
-		"description": "Un correctif de faille connue n'attend pas les 3 jours : sa PR s'ouvre tout de suite, hors limite de PR, avec l'étiquette « security ».",
+		"description": "Un correctif de faille connue n'attend pas ce délai d'un jour : sa PR s'ouvre tout de suite, hors limite de PR, avec l'étiquette « security ».",
 		"labels": ["security"],
 		"minimumReleaseAge": null
 	},
+	"toolSettings": {
+		"minimumReleaseAgeExcludeSecurityUpdates": true
+	},
 	"packageRules": [
 		{
-			"description": "Les mises à jour mineures et correctives (hors versions 0.x) se fusionnent seules, une fois la version publiée depuis 3 jours et la CI verte.",
+			"description": "Les mises à jour mineures et correctives (hors versions 0.x) se fusionnent seules, une fois la version publiée depuis 1 jour et la CI verte.",
 			"matchUpdateTypes": ["minor", "patch"],
 			"matchCurrentVersion": "!/^0/",
 			"automerge": true,
@@ -28,7 +33,7 @@
 			"automergeStrategy": "squash"
 		},
 		{
-			"description": "Paquet en 0.x : seul un correctif (patch) se fusionne seul, aux mêmes conditions (3 jours, CI verte). Une mineure 0.x peut casser : elle attend une relecture.",
+			"description": "Paquet en 0.x : seul un correctif (patch) se fusionne seul, aux mêmes conditions (1 jour, CI verte). Une mineure 0.x peut casser : elle attend une relecture.",
 			"matchUpdateTypes": ["patch"],
 			"matchCurrentVersion": "/^0/",
 			"automerge": true,
@@ -39,6 +44,11 @@
 			"description": "TypeScript 7 (tsgo natif) : typescript-eslint 8 refuse TS 7.0 et Next 15/16 n'arrive plus à charger next.config.ts (« Cannot read properties of undefined (reading 'fileExists') »). Rester en 6.x tant que l'écosystème ne suit pas.",
 			"matchPackageNames": ["typescript"],
 			"allowedVersions": "<7"
+		},
+		{
+			"description": "Faille sans version corrigée connue : PR immédiate, relue par une personne.",
+			"matchJsonata": ["isVulnerabilityAlert = true and $substring(allowedVersions, 0, 2) = \"> \""],
+			"automerge": false
 		},
 		{
 			"description": "Une version majeure n'est jamais fusionnée sans relecture humaine, quelles que soient les règles au-dessus. Sa PR est ouverte avec l'étiquette « major » pour que la CI dise si elle casse.",
