@@ -4,6 +4,9 @@ import { useEffect, useState } from 'react'
 
 import { Fit, Layout, useRive, useStateMachineInput } from '@rive-app/react-canvas'
 
+// Rive needs about 1 MB from a CDN: leave slow connections time to get it, but never wait forever.
+const ANIMATION_START_TIMEOUT_MS = 8000
+
 interface RiveLoaderProps {
 	onAnimationComplete?: () => void
 	onPreloadStart?: () => void // New callback to start preloading 1s before
@@ -20,6 +23,7 @@ export default function RiveLoader({ onRiveDisplayed, onAnimationComplete, isPre
 		src: '/rive/load_forhives.riv',
 		onLoadError: error => {
 			console.error('Rive loading error:', error)
+			skipAnimation()
 		},
 		onLoad: () => {
 			console.info('Rive loaded successfully')
@@ -77,7 +81,7 @@ export default function RiveLoader({ onRiveDisplayed, onAnimationComplete, isPre
 			hasLoaded: !!isLoadedInput,
 		})
 
-		if (isStartedInput && isStaleInput && isLoadedInput && !isInitialized) {
+		if (isStartedInput && isStaleInput && isLoadedInput && !isInitialized && !isCompletelyHidden) {
 			console.info('Initializing Rive state machine inputs')
 
 			// Set initial values - force them explicitly
@@ -103,6 +107,13 @@ export default function RiveLoader({ onRiveDisplayed, onAnimationComplete, isPre
 			}, 100)
 		}
 	}, [isStartedInput, isStaleInput, isLoadedInput])
+
+	// No error is reported when a request hangs: show the content if the animation has not started in time
+	useEffect(() => {
+		if (isInitialized) return
+		const timeoutId = setTimeout(skipAnimation, ANIMATION_START_TIMEOUT_MS)
+		return () => clearTimeout(timeoutId)
+	}, [isInitialized])
 
 	// Monitor animation phases and trigger end animation when ready
 	useEffect(() => {
@@ -179,6 +190,13 @@ export default function RiveLoader({ onRiveDisplayed, onAnimationComplete, isPre
 				setIsCompletelyHidden(true)
 			}, 1000)
 		}, 500)
+	}
+
+	// Without the animation: mount the content and remove the loader at once, so that a late load cannot start it
+	const skipAnimation = () => {
+		onRiveDisplayed?.()
+		onAnimationComplete?.()
+		setIsCompletelyHidden(true)
 	}
 
 	// Completely remove from DOM after fade out
