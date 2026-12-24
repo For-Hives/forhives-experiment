@@ -10,7 +10,8 @@
 //      chargement va jusqu'au bout et laisse la place aux deux portfolios, visibles pour de
 //      bon (opacité calculée), avec l'éclair dessiné entre les deux ;
 //    - séparateur : la souris passe à gauche, à droite, puis à gauche, et le trait comme le
-//      calque de l'éclair suivent.
+//      calque de l'éclair suivent ;
+//    - animation absente (404) et moteur Rive sans réponse : le contenu s'affiche quand même.
 //
 // Aucune dépendance : fetch et WebSocket de Node (22 ou plus) et le Chrome déjà installé
 // (variable CHROME_BIN, sinon google-chrome ou chromium dans le PATH).
@@ -27,6 +28,8 @@ import { tmpdir } from 'node:os'
 const EXPECTED_TITLE = '<title>ForHives - Collaborative Project Community</title>'
 const EXPECTED_IFRAMES = ['https://andy-cinquin.com', 'https://brev.al']
 const ALLOWED_HOSTS = ['localhost', '127.0.0.1', 'unpkg.com', 'cdn.jsdelivr.net']
+// L'animation de chargement complète dure plus de 15 s : retirée avant, elle a été coupée.
+const FULL_ANIMATION_MS = 14_000
 const STUB_PAGE = '<!doctype html><title>Portfolio factice</title><p>Portfolio factice</p>'
 const VERBOSE = process.env.SMOKE_VERBOSE === '1'
 
@@ -299,7 +302,12 @@ const PROBE = `(() => {
 })()`
 
 // Ouvre la page dans un Chrome neuf, avec sa propre liste d'erreurs, puis lance `steps`.
-async function scenario(name, { width, stubPortfolios = false, mobile = false, height, chromePath, base }, steps) {
+// `outage` : requêtes de l'animation mises en panne, 404 pour le fichier .riv, aucune réponse sinon.
+async function scenario(
+	name,
+	{ width, stubPortfolios = false, outage = null, mobile = false, height, chromePath, base },
+	steps
+) {
 	console.info(`\n${name} (${width}x${height})`)
 	// La page parente ne reçoit les mouvements de souris simulés au-dessus des cadres que si
 	// Chrome les garde dans le même processus qu'elle.
@@ -331,6 +339,13 @@ async function scenario(name, { width, stubPortfolios = false, mobile = false, h
 			if (VERBOSE) console.info(`      journal ${params.entry.source} ${params.entry.text} ${url}`)
 			if (url.startsWith(base)) pageErrors.push(`${params.entry.source} : ${params.entry.text} ${url}`)
 		}
+		if (method === 'Fetch.requestPaused' && outage !== null) {
+			if (!params.request.url.endsWith('.riv')) return
+			send('Fetch.fulfillRequest', { responseCode: 404, requestId: params.requestId }).catch(error => {
+				if (VERBOSE) console.info(`      ${error.message}`)
+			})
+			return
+		}
 		if (method === 'Fetch.requestPaused') {
 			send('Fetch.fulfillRequest', {
 				responseHeaders: [{ value: 'text/html; charset=utf-8', name: 'Content-Type' }],
@@ -351,6 +366,8 @@ async function scenario(name, { width, stubPortfolios = false, mobile = false, h
 	if (mobile) await send('Emulation.setTouchEmulationEnabled', { maxTouchPoints: 5, enabled: true })
 	if (stubPortfolios)
 		await send('Fetch.enable', { patterns: EXPECTED_IFRAMES.map(origin => ({ urlPattern: `${origin}/*` })) })
+	if (outage !== null) await send('Fetch.enable', { patterns: [{ urlPattern: outage }] })
+	const startedAt = Date.now()
 	await send('Page.navigate', { url: `${base}/` })
 
 	// Interroge la page jusqu'à ce que `predicate` soit vrai, plutôt que d'attendre un temps fixe.
@@ -359,14 +376,19 @@ async function scenario(name, { width, stubPortfolios = false, mobile = false, h
 		for (;;) {
 			const { result } = await send('Runtime.evaluate', { returnByValue: true, expression: PROBE })
 			const state = JSON.parse(result.value)
-			if (predicate(state)) return { state, ok: true }
-			if (Date.now() >= deadline) return { state, ok: false }
+			const elapsed = Date.now() - startedAt
+			if (predicate(state)) return { state, ok: true, elapsed }
+			if (Date.now() >= deadline) return { state, ok: false, elapsed }
 			await sleep(250)
 		}
 	}
 
 	await steps({ width, waitFor, verify: (ok, label, detail) => check(ok, `${name} : ${label}`, detail), send, height })
-	check(pageErrors.length === 0, `${name} : aucune erreur JavaScript ni console.error`, pageErrors.join(' | '))
+	// Un fichier .riv en 404 se signale forcément dans la console ; une exception reste un échec.
+	const unexpected = pageErrors.filter(
+		error => outage !== '*.riv' || !/^(network|console\.error) : .*rive/i.test(error)
+	)
+	check(unexpected.length === 0, `${name} : aucune erreur JavaScript ni console.error`, unexpected.join(' | '))
 
 	cdp.close()
 	chrome.stop()
@@ -384,7 +406,23 @@ async function loadingChecks({ waitFor, verify }) {
 
 	const revealed = await waitFor(state => state.reachable && !state.loader, 45_000)
 	verify(revealed.ok, "l'animation de chargement se termine, est retirée et laisse la place au contenu")
+	verify(revealed.elapsed >= FULL_ANIMATION_MS, "l'animation est jouée en entier", `${revealed.elapsed} ms`)
 	return revealed.ok
+}
+
+// Animation en panne : les deux portfolios s'affichent quand même, en moins de `maxMs`.
+function outageChecks(maxMs) {
+	return async ({ waitFor, verify }) => {
+		const shown = await waitFor(
+			state =>
+				EXPECTED_IFRAMES.every(src => state.iframes.includes(src)) &&
+				state.reachable &&
+				!state.loader &&
+				state.opacity === 1,
+			maxMs
+		)
+		verify(shown.ok, `le contenu s'affiche sans l'animation en moins de ${maxMs / 1000} s`, `${shown.elapsed} ms`)
+	}
 }
 
 async function displayChecks(page) {
@@ -429,6 +467,9 @@ async function browserChecks(base, chromePath) {
 	await scenario('bureau', desktop, displayChecks)
 	await scenario('téléphone', { ...desktop, width: 390, mobile: true, height: 844 }, displayChecks)
 	await scenario('séparateur', { ...desktop, stubPortfolios: true }, dividerChecks)
+	// Erreur connue tout de suite : le contenu ne doit pas attendre le délai de secours (8 s).
+	await scenario('animation absente', { ...desktop, outage: '*.riv' }, outageChecks(7000))
+	await scenario('moteur sans réponse', { ...desktop, outage: '*.wasm' }, outageChecks(20_000))
 }
 
 // ---------------------------------------------------------------------------
