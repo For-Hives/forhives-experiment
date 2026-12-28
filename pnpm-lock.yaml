@@ -208,8 +208,8 @@ importers:
         specifier: 4.3.5
         version: 4.3.5
       '@tanstack/eslint-plugin-query':
-        specifier: 5.108.10
-        version: 5.108.10(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3)
+        specifier: 5.108.11
+        version: 5.108.11(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3)
       '@types/node':
         specifier: 26.6.12
         version: 26.6.12
@@ -852,8 +852,8 @@ packages:
   '@tailwindcss/postcss@4.3.5':
     resolution: {integrity: sha512-FAV37Tlx9wBiT/hkfgVD0Q6CWsP2oUX3lf28nrfjW8+ksILjnpuFulUqWDfNR4/ZiEHHDRBX8DUTzD1Rys687A==}
 
-  '@tanstack/eslint-plugin-query@5.108.10':
-    resolution: {integrity: sha512-cmBc5Bi5Urqc7WQE84+b7o8X3McDrp9JesDZ8nxRJ9+B00Pl9/lSNUHBwQci4y8iIZMe42WM+9tllGt3BI2/Qg==}
+  '@tanstack/eslint-plugin-query@5.108.11':
+    resolution: {integrity: sha512-h/K5oF8CSZU56Mw4r/b8ZqviA3yFk6dtBvuZ4GWUNNB0MqcbIx8FebEKvtsmBaj8VcPB6ghkmJvf3ed2iJyIyw==}
     peerDependencies:
       eslint: ^8.57.0 || ^9.0.0 || ^10.0.0
       typescript: ^5.6.0 || ^6.0.0 || ^7.0.0
@@ -2908,7 +2908,7 @@ snapshots:
       postcss: 8.5.35
       tailwindcss: 4.3.5
 
-  '@tanstack/eslint-plugin-query@5.108.10(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3)':
+  '@tanstack/eslint-plugin-query@5.108.11(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3)':
     dependencies:
       '@typescript-eslint/utils': 8.77.0(eslint@10.17.0(jiti@2.7.0))(typescript@6.0.3)
       eslint: 10.17.0(jiti@2.7.0)
