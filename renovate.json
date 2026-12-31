@@ -1,13 +1,17 @@
 {
 	"$schema": "https://docs.renovatebot.com/renovate-schema.json",
 	"extends": ["config:recommended", "helpers:pinGitHubActionDigests"],
+	"timezone": "Europe/Paris",
 	"minimumReleaseAge": "1 day",
 	"minimumReleaseAgePackageManagerSync": true,
 	"internalChecksFilter": "strict",
 	"rebaseWhen": "behind-base-branch",
 	"lockFileMaintenance": {
-		"description": "Chaque lundi avant 4 h, les dépendances indirectes passent à leur dernière version permise (publiée depuis 1 jour). La PR se fusionne seule si la CI est verte.",
+		"description": "Chaque lundi, les dépendances indirectes passent à leur dernière version permise (publiée depuis 1 jour). La PR se fusionne seule si la CI est verte. Tout le lundi et hors des limites de PR : Renovate passe toutes les 4 heures et crée ce rafraîchissement en dernier. Avec le créneau par défaut (avant 4 h) ou 2 PR déjà ouvertes dans l'heure, il manquait sa semaine.",
 		"enabled": true,
+		"schedule": ["* * * * 1"],
+		"prHourlyLimit": 0,
+		"prConcurrentLimit": 0,
 		"minimumReleaseAge": "1 day",
 		"minimumReleaseAgeBehaviour": "timestamp-optional",
 		"automerge": true,
